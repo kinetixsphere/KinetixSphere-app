@@ -25,7 +25,7 @@
   const view = { tab: 'cands', q: '', stage: 'ALL', ctype: 'ALL', detail: null, add: false };
 
   /* ---------- Google sign-in (browser redirect, no secret needed) ---------- */
-  const redirectUri = () => location.origin + location.pathname;
+  const redirectUri = () => location.origin + location.pathname.replace(/[^/]*$/, '');   // always the folder address, with the final slash
   function login(silent) {
     const st = crypto.randomUUID(); sessionStorage.setItem('ks.state', st);
     const p = new URLSearchParams({ client_id: CFG.clientId, redirect_uri: redirectUri(), response_type: 'token', scope: 'openid email https://www.googleapis.com/auth/drive', state: st, include_granted_scopes: 'true', prompt: silent ? 'none' : 'select_account' });
