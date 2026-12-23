@@ -22,7 +22,7 @@
   /* ---------- state ---------- */
   const S = { resumes: new Set(), tok: null, exp: 0, email: '', me: null, key: null, keyHex: '', saltB64: '', folderId: null, dev: null, applied: {}, outbox: { candidates: {} }, lastSync: 0, syncing: false, msg: '',
               D: { candidates: {}, positions: {}, contacts: {}, users: {}, position_matches: {} } };
-  const view = { tab: 'cands', q: '', stage: 'ALL', ctype: 'ALL', detail: null, add: false };
+  const view = { tab: 'cands', q: '', exp: '', stage: 'ALL', ctype: 'ALL', detail: null, add: false };
 
   /* ---------- Google sign-in (browser redirect, no secret needed) ---------- */
   const redirectUri = () => location.origin + location.pathname.replace(/[^/]*$/, '');   // always the folder address, with the final slash
@@ -158,10 +158,11 @@
     head();
   }
   const filt = (t) => { const q = t.toLowerCase(); return (s) => !q || String(s).toLowerCase().includes(q); };
+  const inExp = (c) => { if (!view.exp) return true; const [lo, hi] = view.exp.split('-'), y = c.total_experience_years; return y != null && y >= Number(lo) && (hi === '' || y <= Number(hi)); };
   function candList() {
-    const f = filt(view.q), all = visibleCands().filter((c) => (view.stage === 'ALL' || c.stage === view.stage) && f([c.full_name, c.current_company, c.current_title, c.primary_skills, c.city, c.phone, c.email].join(' ')));
+    const f = filt(view.q), all = visibleCands().filter((c) => (view.stage === 'ALL' || c.stage === view.stage) && inExp(c) && f([c.full_name, c.current_company, c.current_title, c.primary_skills, c.city, c.phone, c.email].join(' ')));
     all.sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
-    return `<input id="q" type="search" placeholder="Search name, skill, company, city" value="${esc(view.q)}"><div class="chips">${['ALL', ...STAGES].map((s) => `<button class="chip ${view.stage === s ? 'on' : ''}" data-s="${s}">${s === 'ALL' ? 'All' : s.replace('_', ' ')}</button>`).join('')}</div>
+    return `<input id="q" type="search" placeholder="Search name, skill, company, city" value="${esc(view.q)}"><select id="exp" aria-label="Experience" style="margin-top:8px">${[['', 'Any experience'], ['0-2', '0 to 2 years'], ['2-5', '2 to 5 years'], ['5-8', '5 to 8 years'], ['8-12', '8 to 12 years'], ['12-', '12+ years']].map((o) => `<option value="${o[0]}" ${view.exp === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select><div class="chips">${['ALL', ...STAGES].map((s) => `<button class="chip ${view.stage === s ? 'on' : ''}" data-s="${s}">${s === 'ALL' ? 'All' : s.replace('_', ' ')}</button>`).join('')}</div>
       <div class="sub" style="margin:2px 2px 4px">${all.length} candidate${all.length === 1 ? '' : 's'}</div>
       ${all.slice(0, 200).map((c) => `<div class="card tap" data-c="${esc(c.id)}"><div class="row"><div class="grow"><div class="nm">${esc(c.full_name)}</div><div class="sub">${esc([c.current_title, c.current_company].filter(Boolean).join(' at ') || 'No current role')} · ${c.total_experience_years != null ? Math.round(c.total_experience_years * 10) / 10 + ' yrs' : 'exp ?'}${c.city ? ' · ' + esc(c.city) : ''}</div></div><span class="pill ${esc(c.stage)}">${esc(String(c.stage || '').replace('_', ' '))}</span></div>${c.primary_skills ? `<div class="skills">${esc(c.primary_skills).split(',').slice(0, 5).map((x) => `<span>${x.trim()}</span>`).join('')}</div>` : ''}</div>`).join('') || '<div class="empty">No candidates match.</div>'}${all.length > 200 ? '<div class="empty">Showing the first 200. Use search to narrow down.</div>' : ''}`;
   }
@@ -193,6 +194,7 @@
     const keepQ = document.activeElement && document.activeElement.id === 'q'; const pos = keepQ ? document.activeElement.selectionStart : 0;
     shell(body);
     const q = $('#q'); if (q) { q.oninput = () => { view.q = q.value; render(); }; if (keepQ) { q.focus(); q.setSelectionRange(pos, pos); } }
+    const ex = $('#exp'); if (ex) ex.onchange = () => { view.exp = ex.value; render(); };
     root.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => { view.stage = b.dataset.s; render(); }; });
     root.querySelectorAll('[data-ct]').forEach((b) => { b.onclick = () => { view.ctype = b.dataset.ct; render(); }; });
     root.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => sheet(candSheet(S.D.candidates[b.dataset.c]), b.dataset.c); });
